@@ -26,7 +26,7 @@ class TestBaseline(unittest.TestCase):
         baseline = {"1234:5678": "abc"}
         result = check_device(device, baseline)
 
-        self.assertEqual(result["status"], "KNOWN_DEVICE")
+        self.assertEqual(result["status"], "TRUSTED")
 
     def test_changed_identity(self):
         device = {
