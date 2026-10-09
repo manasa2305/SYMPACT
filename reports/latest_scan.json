@@ -1,0 +1,51 @@
+{
+  "project": "SYMPACT",
+  "generated_at": "2026-10-09T15:16:29.529696+00:00",
+  "devices_scanned": 2,
+  "results": [
+    {
+      "device": {
+        "vendor_id": "80ee",
+        "product_id": "0021",
+        "manufacturer": null,
+        "product": null,
+        "fingerprint": "0bdc1fb1f4312e79fe8bf07eadaefb2208f57b1f8b5bdb5e86354c45d4e57277"
+      },
+      "identity_check": {
+        "status": "TRUSTED",
+        "message": "Fingerprint matches the registered baseline."
+      },
+      "risk": {
+        "score": 0,
+        "status": "LOW_RISK",
+        "evidence": []
+      },
+      "decision": "TRUSTED"
+    },
+    {
+      "device": {
+        "vendor_id": "1d6b",
+        "product_id": "0001",
+        "manufacturer": null,
+        "product": null,
+        "fingerprint": "c389796414c7e9ecf0fd6f8341e0fb93a52f8e582952f3319c0492cbcedab805"
+      },
+      "identity_check": {
+        "status": "TRUSTED",
+        "message": "Fingerprint matches the registered baseline."
+      },
+      "risk": {
+        "score": 0,
+        "status": "LOW_RISK",
+        "evidence": []
+      },
+      "decision": "TRUSTED"
+    }
+  ],
+  "limitations": [
+    "Behavioral threat detection is not implemented.",
+    "Risk indicators are currently simulated as false except identity changes.",
+    "The registry key is VID:PID, which may collide across physical devices.",
+    "No physical USB isolation or blocking is implemented."
+  ]
+}
