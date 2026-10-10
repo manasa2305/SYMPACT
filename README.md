@@ -1,17 +1,44 @@
 # SYMPACT
 
-SYMPACT is a pre-trust USB security gateway prototype. An unknown USB device
-(for example a Digispark ATtiny85 pretending to be a keyboard) is meant to stay
-**physically disconnected** from the protected computer until an operator
-explicitly approves it.
 
-> **Current status.** The software control layer is implemented. The physical
-> USB data switch is **not** part of this repository and may not be installed
-> yet. Without it, SYMPACT runs in **mock mode**. Mock mode provides **no
-> isolation at all**: a BadUSB keyboard plugged into the computer will still
-> type. Software alone cannot block USB keyboard input.
+### Secure Your Machines — Peripheral Authentication, Control & Trust
 
-## What is and is not implemented
+SYMPACT is a cybersecurity project that proposes a pre-trust USB security gateway for identifying peripherals, analyzing suspicious behavior, and making evidence-based trust decisions before granting access to a protected computer.
+
+## Core Objectives
+
+- Identify USB devices using VID, PID, descriptors, and interface information.
+- Detect unexpected HID interfaces and suspicious input behavior.
+- Maintain device fingerprints and trust records.
+- Generate explainable risk assessments.
+- Support controlled approval, restriction, and blocking workflows.
+- Build toward hardware-enforced USB isolation and USB-to-OS event correlation.
+
+## Initial Implementation
+
+The first development phase focuses on a Linux-based USB identity analyzer, a preliminary Python risk engine, JSON reports, and Raspberry Pi Pico status control.
+
+## Hardware
+
+- Digispark ATtiny85
+- Raspberry Pi Pico
+
+## Project Status
+
+Early prototype. The software gate control layer is implemented; the physical
+USB switch hardware is still outstanding (see below).
+
+**Note:** SYMPACT is a developing research prototype. Its classifications are
+not a guarantee that a USB device is safe.
+
+## Current Software Status
+
+> **Current status.** Without the external USB data switch, SYMPACT runs in
+> **mock mode**, which provides **no isolation at all**: a BadUSB keyboard
+> plugged into the computer will still type. Software alone cannot block USB
+> keyboard input.
+
+### What is and is not implemented
 
 | Feature | Status |
 | --- | --- |
