@@ -46,9 +46,14 @@ def check_device(device, baseline):
             "message": "Fingerprint differs from the registered baseline.",
         }
 
+    # A match only means "seen and approved before". It does not prove the
+    # device is safe, so it is reported as KNOWN_DEVICE, never as trusted.
     return {
-        "status": "TRUSTED",
-        "message": "Fingerprint matches the registered baseline.",
+        "status": "KNOWN_DEVICE",
+        "message": (
+            "Fingerprint matches the registered baseline. "
+            "This does not prove the device is safe."
+        ),
     }
 
 

@@ -5,6 +5,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from analyzer.audit import AUDIT_FILE, log_audit_event
 from analyzer.usb_identity import get_usb_devices
 from analyzer.risk_engine import calculate_risk
 from analyzer.baseline import (
@@ -17,17 +18,6 @@ from analyzer.baseline import (
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 REPORT_DIR = BASE_DIR / "reports"
-AUDIT_FILE = REPORT_DIR / "audit_log.jsonl"
-
-
-def log_event(event):
-    """Append one audit event as a JSON line."""
-    REPORT_DIR.mkdir(parents=True, exist_ok=True)
-
-    event["timestamp"] = datetime.now(timezone.utc).isoformat()
-
-    with AUDIT_FILE.open("a", encoding="utf-8") as file:
-        file.write(json.dumps(event) + "\n")
 
 
 def main():
@@ -83,15 +73,16 @@ def main():
                 reject_device(device)
                 decision = "REJECTED"
 
-            log_event({
-                "action": decision,
-                "vendor_id": device["vendor_id"],
-                "product_id": device["product_id"],
-                "fingerprint": device["fingerprint"],
-                "previous_identity_status": identity_status,
-            })
+            # This scanner does not control the USB gate, so gate fields
+            # stay empty. See analyzer/gate_workflow.py for gated approval.
+            log_audit_event(
+                "REGISTRY_DECISION",
+                device=device,
+                trust_decision=decision,
+                risk_score=risk["score"],
+            )
 
-        elif identity_status == "TRUSTED":
+        elif identity_status == "KNOWN_DEVICE":
             print("Fingerprint matches the saved registry.")
             print("Note: a matching fingerprint does not prove safety.")
 
@@ -113,7 +104,9 @@ def main():
             "Behavioral threat detection is not implemented.",
             "Risk indicators are currently simulated as false except identity changes.",
             "The registry key is VID:PID, which may collide across physical devices.",
-            "No physical USB isolation or blocking is implemented.",
+            "This scanner does not control the USB gate; devices it lists are "
+            "already connected to this computer. Use analyzer.gate_workflow "
+            "for gated approval.",
         ],
     }
 

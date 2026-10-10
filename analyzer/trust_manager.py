@@ -16,7 +16,7 @@ def evaluate_device(device, baseline):
     print("Fingerprint:", device.get("fingerprint"))
     print("Status:", result["status"])
 
-    if result["status"] == "TRUSTED":
+    if result["status"] == "KNOWN_DEVICE":
         print("This fingerprint matches the current registry.")
         return result
 
