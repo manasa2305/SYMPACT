@@ -55,6 +55,15 @@ service `SympactSvc`) owns enforcement, the registry and the audit log. Users ap
 devices through a locked-down named pipe (Windows) or Unix socket (Linux) by typing a
 6-digit code that the service generates and checks. See [docs/service.md](docs/service.md).
 
+## Desktop Agent
+
+`python -m analyzer.agent.app` runs a tray icon for the logged-in user and opens an
+approval window when the service blocks a device. Focus starts on **Deny**: Enter,
+Esc and closing the window all deny. Input is ignored for the first 500 ms, and
+the window denies automatically when time runs out. Device names are shown as
+plain text, and allowing a device needs the code the service issued. Toasts only
+inform and never approve. On Windows, add the agent to the user's startup apps.
+
 ## Tamper-Evident Audit Log
 
 Every decision is appended to `reports/audit_log.jsonl`. Each line carries the hash
