@@ -7,6 +7,8 @@ RISK_WEIGHTS = {
     "identity_changed": 20,
     "suspicious_process": 25,
     "unexpected_network": 15,
+    # Two attached devices reporting the same VID, PID and serial.
+    "duplicate_identity": 40,
     # A device that claims the identity of an enrolled, key-holding device
     # but cannot prove possession of the key is treated as a spoof.
     "crypto_auth_failed": 60,

@@ -3,3 +3,5 @@ __pycache__/
 .venv/
 venv/
 reports/*.json
+reports/*.jsonl
+reports/.audit_key

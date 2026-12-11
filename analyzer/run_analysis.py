@@ -1,41 +1,98 @@
 
-# SYMPACT - Live USB Trust Workflow
+# SYMPACT - Live USB Trust Workflow (one-shot scan)
 
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from analyzer.usb_identity import iter_usb_devices
-from analyzer.risk_engine import calculate_risk
-from analyzer.crypto_auth import (
-    CRYPTO_FAILED,
-    CRYPTO_MISSING,
-    CRYPTO_VERIFIED,
-    UsbControlTransport,
-    authenticate_device,
-    load_key_registry,
-)
+from analyzer.audit_log import append_event
 from analyzer.baseline import (
-    load_baseline,
-    save_baseline,
-    check_device,
     approve_device,
+    find_duplicates,
+    load_baseline,
     reject_device,
 )
+from analyzer.crypto_auth import load_key_registry
+from analyzer.devices import get_device_source
+from analyzer.evaluate import (
+    VERDICT_BLOCK_SPOOF,
+    VERDICT_NEEDS_APPROVAL,
+    VERDICT_TRUSTED_CRYPTO,
+    describe_assessment,
+    evaluate_device,
+)
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-REPORT_DIR = BASE_DIR / "reports"
+from analyzer.paths import data_dir
+
+REPORT_DIR = data_dir()
 AUDIT_FILE = REPORT_DIR / "audit_log.jsonl"
 
 
 def log_event(event):
-    """Append one audit event as a JSON line."""
-    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    """Append one audit event to the hash-chained log."""
+    append_event(event, path=AUDIT_FILE)
 
-    event["timestamp"] = datetime.now(timezone.utc).isoformat()
 
-    with AUDIT_FILE.open("a", encoding="utf-8") as file:
-        file.write(json.dumps(event) + "\n")
+def audit_record(device, action, assessment):
+    return {
+        "action": action,
+        "vendor_id": device.get("vendor_id"),
+        "product_id": device.get("product_id"),
+        "serial": device.get("serial"),
+        "port_path": device.get("port_path"),
+        "fingerprint": device.get("fingerprint"),
+        "identity_status": assessment["identity_check"]["status"],
+        "crypto_status": assessment["crypto_auth"]["status"],
+        "risk_score": assessment["risk"]["score"],
+    }
+
+
+def _enforce(enforcer, action, device):
+    if enforcer is None:
+        return
+    try:
+        getattr(enforcer, action)(device)
+    except Exception as error:  # enforcement must never crash the prompt
+        print(f"Enforcement ({action}) failed: {error}")
+        log_event({"action": "ENFORCEMENT_ERROR", "operation": action,
+                   "vendor_id": device.get("vendor_id"),
+                   "product_id": device.get("product_id"),
+                   "error": str(error)})
+
+
+def decide_interactively(device, assessment, baseline, enforcer=None):
+    """Terminal approval used by the one-shot scanner and the monitor."""
+    verdict = assessment["verdict"]
+
+    if verdict == VERDICT_BLOCK_SPOOF:
+        # Never offer approval to a device that failed the cryptographic
+        # check: its descriptors are not to be trusted.
+        print("\nBLOCK: device failed cryptographic authentication.")
+        if device.get("installed"):
+            _enforce(enforcer, "contain", device)
+        log_event(audit_record(device, verdict, assessment))
+        return verdict
+
+    if verdict == VERDICT_TRUSTED_CRYPTO:
+        print("Device proved possession of its enrolled key.")
+        return verdict
+
+    if verdict != VERDICT_NEEDS_APPROVAL:
+        print("Device matches the saved registry.")
+        print("Note: a matching identity does not prove safety.")
+        return verdict
+
+    print("\nThis device is not automatically trusted.")
+    choice = input("Approve this device? (yes/no): ").strip().lower()
+    if choice == "yes":
+        approve_device(device, baseline)
+        _enforce(enforcer, "allow", device)
+        decision = "APPROVED"
+    else:
+        reject_device(device)
+        decision = "REJECTED"
+    log_event(audit_record(device, decision, assessment))
+    return decision
 
 
 def main():
@@ -43,117 +100,45 @@ def main():
 
     baseline = load_baseline()
     key_registry = load_key_registry()
-    scanned = list(iter_usb_devices())
-    devices = [identity for identity, _ in scanned]
+    source = get_device_source()
+    scanned = list(source.enumerate())
+    devices = [device for device, _ in scanned]
+    duplicates = find_duplicates(devices)
     results = []
 
     print("=" * 40)
     print("       SYMPACT USB TRUST SCANNER")
     print("=" * 40)
 
-    for index, (device, usb_device) in enumerate(scanned, start=1):
+    for index, (device, transport) in enumerate(scanned, start=1):
         if "error" in device:
             print(f"\nDevice {index}: Scan error: {device['error']}")
             results.append({"error": device["error"]})
             continue
 
-        identity = check_device(device, baseline)
-        identity_status = identity["status"]
-
-        crypto = authenticate_device(
-            UsbControlTransport(usb_device), device, key_registry
-        )
-        spoof_suspected = crypto["status"] in (CRYPTO_FAILED, CRYPTO_MISSING)
-
-        evidence = {
-            "unexpected_hid": False,
-            "automatic_input": False,
-            "identity_changed": identity_status == "IDENTITY_CHANGED",
-            "suspicious_process": False,
-            "unexpected_network": False,
-            "crypto_auth_failed": spoof_suspected,
-        }
-
-        risk = calculate_risk(evidence)
-
+        assessment = evaluate_device(device, transport, baseline,
+                                     key_registry, duplicates)
         print(f"\nDevice {index}")
-        print(f"VID:PID: {device['vendor_id']}:{device['product_id']}")
-        print(f"Manufacturer: {device['manufacturer']}")
-        print(f"Product: {device['product']}")
-        print(f"Port: {device.get('port_path')}")
-        print(f"Interfaces: {device.get('interface_classes')}")
-        print(f"Identity status: {identity_status}")
-        print(f"Crypto auth: {crypto['status']} - {crypto['message']}")
-        print(f"Initial risk score: {risk['score']}/100")
+        for line in describe_assessment(assessment):
+            print(line)
 
-        decision = identity_status
-
-        if spoof_suspected:
-            # Never offer a fingerprint approval to a device that failed
-            # the cryptographic check: its descriptors are not to be trusted.
-            print("\nBLOCK: device failed cryptographic authentication.")
-            decision = "BLOCKED_SPOOF_SUSPECTED"
-            log_event({
-                "action": decision,
-                "vendor_id": device["vendor_id"],
-                "product_id": device["product_id"],
-                "fingerprint": device["fingerprint"],
-                "crypto_status": crypto["status"],
-                "device_uid": crypto.get("uid"),
-            })
-
-        elif crypto["status"] == CRYPTO_VERIFIED:
-            print("Device proved possession of its enrolled key.")
-            decision = "TRUSTED_CRYPTO"
-
-        elif identity_status in ("NEW_DEVICE", "IDENTITY_CHANGED"):
-            print("\nThis device is not automatically trusted.")
-            if identity_status == "IDENTITY_CHANGED":
-                print("WARNING: The fingerprint differs from the registry.")
-
-            choice = input("Approve this fingerprint? (yes/no): ").strip().lower()
-
-            if choice == "yes":
-                approve_device(device, baseline)
-                decision = "APPROVED"
-            else:
-                reject_device(device)
-                decision = "REJECTED"
-
-            log_event({
-                "action": decision,
-                "vendor_id": device["vendor_id"],
-                "product_id": device["product_id"],
-                "fingerprint": device["fingerprint"],
-                "previous_identity_status": identity_status,
-            })
-
-        elif identity_status == "TRUSTED":
-            print("Fingerprint matches the saved registry.")
-            print("Note: a matching fingerprint does not prove safety.")
-
-        results.append({
-            "device": device,
-            "identity_check": identity,
-            "crypto_auth": crypto,
-            "risk": risk,
-            "decision": decision,
-        })
-
+        decision = decide_interactively(device, assessment, baseline)
         print(f"Decision: {decision}")
+        results.append(dict(assessment, decision=decision))
 
     report = {
         "project": "SYMPACT",
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "platform": source.name,
         "devices_scanned": len(devices),
         "results": results,
         "limitations": [
             "Behavioral threat detection is not implemented.",
-            "Risk indicators are currently simulated as false except identity changes.",
-            "The registry key is VID:PID, which may collide across physical devices.",
+            "Typing-behaviour, process and network indicators are not collected yet.",
+            "Identifiers are self-reported; a byte-perfect clone on the same port matches.",
             "Cryptographic authentication only covers devices enrolled with a SYMPACT key; ordinary keyboards hold no key.",
             "A relay or inline implant can forward challenges to a genuine device.",
-            "No physical USB isolation or blocking is implemented.",
+            "This scan reports and records decisions; blocking before the driver loads is done by the enforcement layer.",
         ],
     }
 
