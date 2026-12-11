@@ -26,6 +26,19 @@ are migrated automatically; re-approve those devices to bind the full tuple.
 Generated files in `reports/` (registry, scan report, audit log) are local and not
 committed.
 
+## Live Monitoring
+
+`python -m analyzer.monitor` evaluates every USB arrival as it happens, including a
+device that disconnects and comes back with a new identity (re-enumeration). Add
+`--interactive` to approve in the terminal and `--include-present` to also check
+devices that are already attached.
+
+- **Windows**: reads the PnP tree directly through CfgMgr32 (no PowerShell), groups
+  composite interfaces (`&MI_xx`) under their parent, and uses the location path as
+  the port. Device-supplied instance IDs are validated against a strict pattern before
+  use. Run from an elevated prompt.
+- **Linux**: PyUSB for identity, udev (`pyudev`) for hotplug events.
+
 ## Tamper-Evident Audit Log
 
 Every decision is appended to `reports/audit_log.jsonl`. Each line carries the hash
