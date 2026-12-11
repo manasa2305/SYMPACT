@@ -14,6 +14,11 @@ SYMPACT is a cybersecurity project that proposes a pre-trust USB security gatewa
 - Support controlled approval, restriction, and blocking workflows.
 - Build toward hardware-enforced USB isolation and USB-to-OS event correlation.
 
+## Testing
+
+Step-by-step test plan for a Kali VM, plus safe read-only checks on a Windows host:
+[docs/testing-guide.md](docs/testing-guide.md).
+
 ## Trust Registry
 
 Approvals are bound to an identity tuple: VID, PID, bcdDevice, serial, interface
