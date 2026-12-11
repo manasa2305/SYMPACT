@@ -72,6 +72,13 @@ an alarm on 3 key presses each under 20 ms apart (the USBlock rule) or 15 presse
 within 150 ms. It then locks the screen, and the service revokes the device's
 approval and disables it. Run it on its own with `python -m analyzer.timing.watch`.
 
+## Evaluation
+
+`eval/` holds harmless counter payloads for the Digispark and Pico, plus scripts that
+count leaked keystrokes and measure ms from enumeration to block. Use them to compare
+no defence, in-process disable and the installation policy. See
+[eval/README.md](eval/README.md) for the procedure and scenarios S1–S12 / C1–C2.
+
 ## Tamper-Evident Audit Log
 
 Every decision is appended to `reports/audit_log.jsonl`. Each line carries the hash
@@ -105,5 +112,13 @@ The first development phase focuses on a Linux-based USB identity analyzer, a pr
 ## Project Status
 
 Early prototype — software foundation and hardware integration in progress.
+
+## Limitations
+
+Identifiers are self-reported and can be cloned. Where blocking is active, an
+unapproved device inputs nothing. SYMPACT cannot detect a byte-perfect clone in the
+same port, an inline implant, an injecting hub, a malicious device the user already
+approved (beyond the timing layer), or malware running with admin rights.
+Cryptographic authentication covers only devices provisioned with a SYMPACT key.
 
 **Note:** sympact is a developing research prototype. Its initial classifications are not a guarantee that a USB device is safe.
