@@ -64,6 +64,14 @@ the window denies automatically when time runs out. Device names are shown as
 plain text, and allowing a device needs the code the service issued. Toasts only
 inform and never approve. On Windows, add the agent to the user's startup apps.
 
+## Typing-Speed Detection
+
+Approval cannot catch a device that behaves at first and attacks later. The tray
+agent watches each keyboard's timing (Windows Raw Input / Linux evdev) and raises
+an alarm on 3 key presses each under 20 ms apart (the USBlock rule) or 15 presses
+within 150 ms. It then locks the screen, and the service revokes the device's
+approval and disables it. Run it on its own with `python -m analyzer.timing.watch`.
+
 ## Tamper-Evident Audit Log
 
 Every decision is appended to `reports/audit_log.jsonl`. Each line carries the hash

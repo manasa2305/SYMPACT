@@ -31,6 +31,7 @@ class ServiceBridge(QObject):
     """Runs IPC calls off the UI thread and reports back with signals."""
 
     pending_received = Signal(list)
+    anomaly = Signal(dict, dict)
     decision_result = Signal(str, dict)
     service_down = Signal(str)
 
@@ -92,6 +93,17 @@ class Agent(QObject):
         self.bridge.decision_result.connect(self.on_decision_result)
         self.bridge.service_down.connect(self.on_service_down)
 
+        self.bridge.anomaly.connect(self.on_anomaly)
+        self.watcher = None
+        try:
+            from analyzer.timing.watch import KeystrokeWatcher
+            self.watcher = KeystrokeWatcher(
+                lambda alarm, info: self.bridge.anomaly.emit(
+                    alarm.as_dict(), dict(info)))
+            self.watcher.start()
+        except Exception:
+            self.watcher = None  # e.g. no evdev permission on Linux
+
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.bridge.poll)
         self.timer.start(POLL_MS)
@@ -150,6 +162,22 @@ class Agent(QObject):
                 self.bridge.pending_received.disconnect(refresh)
             self.bridge.pending_received.connect(refresh)
             self.bridge.poll()
+
+    def on_anomaly(self, alarm, info):
+        from analyzer.timing.watch import lock_screen
+        lock_screen()
+        self.notify("SYMPACT", "Machine-speed typing detected. The screen "
+                    "was locked and the device is being blocked.")
+
+        def work():
+            try:
+                self.bridge.send({"op": "input_anomaly", "alarm": alarm,
+                                  **{k: info.get(k) for k in
+                                     ("vendor_id", "product_id",
+                                      "instance_id")}})
+            except Exception:
+                pass
+        self.bridge._run(work)
 
     def on_service_down(self, error):
         if self.service_ok is not False:

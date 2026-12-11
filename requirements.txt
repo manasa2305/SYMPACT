@@ -4,3 +4,4 @@ cryptography>=42
 pyudev>=0.24; sys_platform == "linux"
 pywin32>=306; sys_platform == "win32"
 PySide6-Essentials>=6.6
+evdev>=1.6; sys_platform == "linux"

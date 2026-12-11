@@ -188,3 +188,28 @@ class TestUnixIpc(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestInputAnomaly(TestServiceCore):
+
+    def report(self, peer=ADMIN, vid="1234", pid="5678"):
+        return self.core.handle_request(
+            {"op": "input_anomaly", "vendor_id": vid, "product_id": pid,
+             "alarm": {"rule": "usblock-fast-run"}}, peer)
+
+    def test_contains_attributed_device(self):
+        with mock.patch.object(sc, "revoke_device") as revoke:
+            self.core.on_device_event(DeviceEvent("added", dev()))
+            self.assertEqual(self.report()["result"], "contained")
+            revoke.assert_called_once()
+        self.assertIn(("contain", "SN1"), self.enforcer.calls)
+        self.assertIn("BLOCKED_INPUT_ANOMALY", self.actions())
+
+    def test_ambiguous_only_logged(self):
+        self.core.on_device_event(DeviceEvent("added", dev("A")))
+        self.core.on_device_event(DeviceEvent("added", dev("B")))
+        self.assertEqual(self.report()["result"], "logged")
+        self.assertEqual(self.enforcer.calls, [])
+
+    def test_remote_session_refused(self):
+        self.assertFalse(self.report(REMOTE)["ok"])

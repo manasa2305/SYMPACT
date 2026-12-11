@@ -23,6 +23,7 @@ from analyzer.baseline import (
     approve_device,
     find_duplicates,
     load_baseline,
+    revoke_device,
 )
 from analyzer.crypto_auth import load_key_registry
 from analyzer.devices.base import DeviceEvent
@@ -171,6 +172,8 @@ class ServiceCore:
             return self._pending()
         if op == "decide":
             return self._decide(request, peer)
+        if op == "input_anomaly":
+            return self._input_anomaly(request, peer)
         return {"ok": False, "error": "unknown op"}
 
     def _status(self):
@@ -247,3 +250,37 @@ class ServiceCore:
                      attempts=item["attempts"])
             return {"ok": False, "error": "wrong code; a new code was issued",
                     "attempts_left": MAX_ATTEMPTS - item["attempts"]}
+
+    def _input_anomaly(self, request, peer):
+        """
+        The agent saw machine-speed typing. Revoke and contain the device
+        that produced it. This only ever removes trust, but it can still be
+        abused to disable a keyboard, so it is limited to the console
+        session.
+        """
+        if not peer.session_ok:
+            self.log("IPC_AUTH_FAILURE", user=peer.user, op="input_anomaly",
+                     detail=peer.detail)
+            return {"ok": False, "error": "not from the console session"}
+
+        alarm = request.get("alarm") if isinstance(request.get("alarm"),
+                                                   dict) else {}
+        vid = str(request.get("vendor_id") or "").lower()[:4]
+        pid = str(request.get("product_id") or "").lower()[:4]
+        with self.lock:
+            matches = [d for d in self.attached.values()
+                       if d.get("vendor_id") == vid
+                       and d.get("product_id") == pid]
+            if len(matches) != 1:
+                self.log("INPUT_ANOMALY_UNATTRIBUTED", user=peer.user,
+                         vendor_id=vid or None, product_id=pid or None,
+                         candidates=len(matches), alarm=alarm)
+                return {"ok": True, "result": "logged",
+                        "detail": "device not uniquely identified"}
+            device = matches[0]
+            revoke_device(device, load_baseline())
+            if self.enforcer:
+                self._safe_enforce("contain", device)
+            self.log("BLOCKED_INPUT_ANOMALY", device, user=peer.user,
+                     alarm=alarm)
+            return {"ok": True, "result": "contained"}

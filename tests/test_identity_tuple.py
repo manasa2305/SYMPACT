@@ -121,3 +121,15 @@ class TestInterfaceAndDuplicateChecks(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRevoke(unittest.TestCase):
+
+    def test_revoke_removes_approval(self):
+        path = Path(tempfile.mkdtemp()) / "b.json"
+        registry = bl.load_baseline(path)
+        bl.approve_device(keyboard(), registry, path=path)
+        self.assertEqual(bl.revoke_device(keyboard(), registry, path=path),
+                         ["046d:c31c:sn=ABC123"])
+        self.assertEqual(bl.check_device(keyboard(), registry)["status"],
+                         "NEW_DEVICE")

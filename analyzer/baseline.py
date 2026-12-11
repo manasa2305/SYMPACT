@@ -243,6 +243,22 @@ def approve_device(device, baseline, approver="local-user", path=None):
     save_baseline(baseline, path)
 
 
+def revoke_device(device, baseline, path=None):
+    """Remove every approval for this device (by VID:PID and serial/port)."""
+    registry = migrate(baseline)
+    if registry is not baseline:
+        baseline.clear()
+        baseline.update(registry)
+    devices = baseline["devices"]
+    removed = [rid for rid in list(devices)
+               if rid in (record_id(device), f"legacy:{device_key(device)}")]
+    for rid in removed:
+        del devices[rid]
+    if removed:
+        save_baseline(baseline, path)
+    return removed
+
+
 def reject_device(device):
     """Return a rejection decision without changing the registry."""
     return {
