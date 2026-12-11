@@ -17,8 +17,9 @@ from analyzer.crypto_auth import (
 )
 from analyzer.baseline import (
     load_baseline,
-    save_baseline,
     check_device,
+    find_duplicates,
+    interface_warnings,
     approve_device,
     reject_device,
 )
@@ -46,6 +47,7 @@ def main():
     scanned = list(iter_usb_devices())
     devices = [identity for identity, _ in scanned]
     results = []
+    duplicates = find_duplicates(devices)
 
     print("=" * 40)
     print("       SYMPACT USB TRUST SCANNER")
@@ -65,8 +67,16 @@ def main():
         )
         spoof_suspected = crypto["status"] in (CRYPTO_FAILED, CRYPTO_MISSING)
 
+        warnings = interface_warnings(device)
+        is_duplicate = (
+            bool(device.get("serial"))
+            and f"{device['vendor_id']}:{device['product_id']}:sn={device['serial']}"
+            in duplicates
+        )
+
         evidence = {
-            "unexpected_hid": False,
+            "unexpected_hid": bool(warnings),
+            "duplicate_identity": is_duplicate,
             "automatic_input": False,
             "identity_changed": identity_status == "IDENTITY_CHANGED",
             "suspicious_process": False,
@@ -82,7 +92,15 @@ def main():
         print(f"Product: {device['product']}")
         print(f"Port: {device.get('port_path')}")
         print(f"Interfaces: {device.get('interface_classes')}")
+        print(f"Serial: {device.get('serial')}")
         print(f"Identity status: {identity_status}")
+        for reason in identity.get("reasons", []):
+            print(f"  - {reason}")
+        for warning in warnings:
+            print(f"WARNING: {warning}")
+        if is_duplicate:
+            print("WARNING: another attached device reports the same "
+                  "VID, PID and serial (possible clone or inline implant).")
         print(f"Crypto auth: {crypto['status']} - {crypto['message']}")
         print(f"Initial risk score: {risk['score']}/100")
 
@@ -109,9 +127,9 @@ def main():
         elif identity_status in ("NEW_DEVICE", "IDENTITY_CHANGED"):
             print("\nThis device is not automatically trusted.")
             if identity_status == "IDENTITY_CHANGED":
-                print("WARNING: The fingerprint differs from the registry.")
+                print("WARNING: The device differs from its registered identity.")
 
-            choice = input("Approve this fingerprint? (yes/no): ").strip().lower()
+            choice = input("Approve this device? (yes/no): ").strip().lower()
 
             if choice == "yes":
                 approve_device(device, baseline)
@@ -136,6 +154,8 @@ def main():
             "device": device,
             "identity_check": identity,
             "crypto_auth": crypto,
+            "interface_warnings": warnings,
+            "duplicate_identity": is_duplicate,
             "risk": risk,
             "decision": decision,
         })
@@ -149,8 +169,8 @@ def main():
         "results": results,
         "limitations": [
             "Behavioral threat detection is not implemented.",
-            "Risk indicators are currently simulated as false except identity changes.",
-            "The registry key is VID:PID, which may collide across physical devices.",
+            "Typing-behaviour, process and network indicators are not collected yet.",
+            "Identifiers are self-reported; a byte-perfect clone on the same port matches.",
             "Cryptographic authentication only covers devices enrolled with a SYMPACT key; ordinary keyboards hold no key.",
             "A relay or inline implant can forward challenges to a genuine device.",
             "No physical USB isolation or blocking is implemented.",

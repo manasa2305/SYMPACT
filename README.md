@@ -14,6 +14,18 @@ SYMPACT is a cybersecurity project that proposes a pre-trust USB security gatewa
 - Support controlled approval, restriction, and blocking workflows.
 - Build toward hardware-enforced USB isolation and USB-to-OS event correlation.
 
+## Trust Registry
+
+Approvals are bound to an identity tuple: VID, PID, bcdDevice, serial, interface
+classes and physical port. The scanner re-prompts when any of them changes, for
+example when a keyboard moves port or comes back with an extra mass-storage
+interface. It also flags HID combined with storage, CDC or wireless interfaces, and
+two attached devices reporting the same VID, PID and serial. Old `VID:PID` registries
+are migrated automatically; re-approve those devices to bind the full tuple.
+
+Generated files in `reports/` (registry, scan report, audit log) are local and not
+committed.
+
 ## Cryptographic Device Authentication
 
 Descriptors can be cloned, so SYMPACT-built devices also prove their identity with an
