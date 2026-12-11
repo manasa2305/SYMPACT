@@ -15,8 +15,9 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-BASELINE_FILE = BASE_DIR / "reports" / "usb_baseline.json"
+from analyzer.paths import data_dir
+
+BASELINE_FILE = data_dir() / "usb_baseline.json"
 
 REGISTRY_VERSION = 2
 

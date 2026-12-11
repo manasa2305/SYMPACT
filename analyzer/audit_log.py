@@ -19,9 +19,10 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-AUDIT_FILE = BASE_DIR / "reports" / "audit_log.jsonl"
-KEY_FILE = BASE_DIR / "reports" / ".audit_key"
+from analyzer.paths import data_dir
+
+AUDIT_FILE = data_dir() / "audit_log.jsonl"
+KEY_FILE = data_dir() / ".audit_key"
 
 GENESIS = "0" * 64
 
@@ -67,16 +68,45 @@ def _last_hash(path):
         return GENESIS, count
 
 
+# Distinct Windows Event Log IDs so a SIEM can alert on them.
+EVENT_IDS = {
+    "BLOCKED": 1001,
+    "APPROVED": 1002,
+    "DENIED": 1003,
+    "REJECTED": 1003,
+    "IPC_AUTH_FAILURE": 1004,
+    "TAMPER_DETECTED": 1005,
+}
+
+
+def event_id_for(action):
+    action = str(action or "")
+    for prefix, event_id in EVENT_IDS.items():
+        if action.startswith(prefix):
+            return event_id
+    return 1000
+
+
 def _mirror_to_os_log(event):
-    """Best-effort copy to syslog/journald (Linux and macOS only)."""
-    try:
-        import syslog
-    except ImportError:  # Windows: Event Log mirror belongs to the service
+    """Best-effort copy to the Windows Event Log or syslog/journald."""
+    if sys.platform.startswith("win"):
+        try:
+            import win32evtlog
+            import win32evtlogutil
+            warning = event_id_for(event.get("action")) in (1001, 1004, 1005)
+            win32evtlogutil.ReportEvent(
+                "SYMPACT", event_id_for(event.get("action")),
+                eventType=(win32evtlog.EVENTLOG_WARNING_TYPE if warning
+                           else win32evtlog.EVENTLOG_INFORMATION_TYPE),
+                strings=[_canonical(event)])
+        except Exception:
+            pass  # source not registered yet (registered by the service)
         return
     try:
+        import syslog
         syslog.openlog("sympact", 0, syslog.LOG_AUTH)
         syslog.syslog(syslog.LOG_NOTICE, _canonical(event))
-    except OSError:
+    except (ImportError, OSError):
         pass
 
 
@@ -155,12 +185,15 @@ def _fail(line_no, entries, reason):
 def main(argv):
     if len(argv) >= 2 and argv[1] == "verify":
         path = argv[2] if len(argv) > 2 else None
-        result = verify_log(path)
+        # The key lives next to the log it protects.
+        key_path = Path(path).parent / ".audit_key" if path else None
+        result = verify_log(path, key_path)
         if result["ok"]:
             print(f"Audit log OK: {result['entries']} entries verified.")
             return 0
         print(f"TAMPERING DETECTED at line {result['line']}: "
               f"{result['reason']}")
+        _mirror_to_os_log({"action": "TAMPER_DETECTED", **result})
         return 1
     print("Usage: python -m analyzer.audit_log verify [path]")
     return 2

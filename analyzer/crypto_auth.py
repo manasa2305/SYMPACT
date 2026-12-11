@@ -27,8 +27,9 @@ from cryptography.hazmat.primitives.asymmetric.utils import (
     encode_dss_signature,
 )
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-KEY_REGISTRY_FILE = BASE_DIR / "reports" / "device_keys.json"
+from analyzer.paths import data_dir
+
+KEY_REGISTRY_FILE = data_dir() / "device_keys.json"
 
 PROTOCOL_MAGIC = b"SYMP"
 PROTOCOL_VERSION = 1

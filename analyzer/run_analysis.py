@@ -22,8 +22,9 @@ from analyzer.evaluate import (
     evaluate_device,
 )
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-REPORT_DIR = BASE_DIR / "reports"
+from analyzer.paths import data_dir
+
+REPORT_DIR = data_dir()
 AUDIT_FILE = REPORT_DIR / "audit_log.jsonl"
 
 

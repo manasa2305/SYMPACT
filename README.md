@@ -48,6 +48,13 @@ Device Installation Restriction policy. On Linux it uses kernel USB authorizatio
 Read [docs/enforcement.md](docs/enforcement.md) first: test in a VM, and know the
 break-glass steps.
 
+## Service and Agent
+
+A privileged service (`python -m analyzer.service.main`, or installed as the Windows
+service `SympactSvc`) owns enforcement, the registry and the audit log. Users approve
+devices through a locked-down named pipe (Windows) or Unix socket (Linux) by typing a
+6-digit code that the service generates and checks. See [docs/service.md](docs/service.md).
+
 ## Tamper-Evident Audit Log
 
 Every decision is appended to `reports/audit_log.jsonl`. Each line carries the hash
