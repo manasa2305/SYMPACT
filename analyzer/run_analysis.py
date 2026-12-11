@@ -5,8 +5,16 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from analyzer.usb_identity import get_usb_devices
+from analyzer.usb_identity import iter_usb_devices
 from analyzer.risk_engine import calculate_risk
+from analyzer.crypto_auth import (
+    CRYPTO_FAILED,
+    CRYPTO_MISSING,
+    CRYPTO_VERIFIED,
+    UsbControlTransport,
+    authenticate_device,
+    load_key_registry,
+)
 from analyzer.baseline import (
     load_baseline,
     save_baseline,
@@ -34,14 +42,16 @@ def main():
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
 
     baseline = load_baseline()
-    devices = get_usb_devices()
+    key_registry = load_key_registry()
+    scanned = list(iter_usb_devices())
+    devices = [identity for identity, _ in scanned]
     results = []
 
     print("=" * 40)
     print("       SYMPACT USB TRUST SCANNER")
     print("=" * 40)
 
-    for index, device in enumerate(devices, start=1):
+    for index, (device, usb_device) in enumerate(scanned, start=1):
         if "error" in device:
             print(f"\nDevice {index}: Scan error: {device['error']}")
             results.append({"error": device["error"]})
@@ -50,12 +60,18 @@ def main():
         identity = check_device(device, baseline)
         identity_status = identity["status"]
 
+        crypto = authenticate_device(
+            UsbControlTransport(usb_device), device, key_registry
+        )
+        spoof_suspected = crypto["status"] in (CRYPTO_FAILED, CRYPTO_MISSING)
+
         evidence = {
             "unexpected_hid": False,
             "automatic_input": False,
             "identity_changed": identity_status == "IDENTITY_CHANGED",
             "suspicious_process": False,
             "unexpected_network": False,
+            "crypto_auth_failed": spoof_suspected,
         }
 
         risk = calculate_risk(evidence)
@@ -64,12 +80,33 @@ def main():
         print(f"VID:PID: {device['vendor_id']}:{device['product_id']}")
         print(f"Manufacturer: {device['manufacturer']}")
         print(f"Product: {device['product']}")
+        print(f"Port: {device.get('port_path')}")
+        print(f"Interfaces: {device.get('interface_classes')}")
         print(f"Identity status: {identity_status}")
+        print(f"Crypto auth: {crypto['status']} - {crypto['message']}")
         print(f"Initial risk score: {risk['score']}/100")
 
         decision = identity_status
 
-        if identity_status in ("NEW_DEVICE", "IDENTITY_CHANGED"):
+        if spoof_suspected:
+            # Never offer a fingerprint approval to a device that failed
+            # the cryptographic check: its descriptors are not to be trusted.
+            print("\nBLOCK: device failed cryptographic authentication.")
+            decision = "BLOCKED_SPOOF_SUSPECTED"
+            log_event({
+                "action": decision,
+                "vendor_id": device["vendor_id"],
+                "product_id": device["product_id"],
+                "fingerprint": device["fingerprint"],
+                "crypto_status": crypto["status"],
+                "device_uid": crypto.get("uid"),
+            })
+
+        elif crypto["status"] == CRYPTO_VERIFIED:
+            print("Device proved possession of its enrolled key.")
+            decision = "TRUSTED_CRYPTO"
+
+        elif identity_status in ("NEW_DEVICE", "IDENTITY_CHANGED"):
             print("\nThis device is not automatically trusted.")
             if identity_status == "IDENTITY_CHANGED":
                 print("WARNING: The fingerprint differs from the registry.")
@@ -98,6 +135,7 @@ def main():
         results.append({
             "device": device,
             "identity_check": identity,
+            "crypto_auth": crypto,
             "risk": risk,
             "decision": decision,
         })
@@ -113,6 +151,8 @@ def main():
             "Behavioral threat detection is not implemented.",
             "Risk indicators are currently simulated as false except identity changes.",
             "The registry key is VID:PID, which may collide across physical devices.",
+            "Cryptographic authentication only covers devices enrolled with a SYMPACT key; ordinary keyboards hold no key.",
+            "A relay or inline implant can forward challenges to a genuine device.",
             "No physical USB isolation or blocking is implemented.",
         ],
     }

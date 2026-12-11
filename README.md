@@ -14,6 +14,20 @@ SYMPACT is a cybersecurity project that proposes a pre-trust USB security gatewa
 - Support controlled approval, restriction, and blocking workflows.
 - Build toward hardware-enforced USB isolation and USB-to-OS event correlation.
 
+## Cryptographic Device Authentication
+
+Descriptors can be cloned, so SYMPACT-built devices also prove their identity with an
+ECDSA P-256 challenge-response over USB endpoint 0, using a key held in a secure
+element. A BadUSB board that copies an enrolled device's VID, PID and strings cannot
+answer and is blocked. See [docs/crypto-device-auth.md](docs/crypto-device-auth.md).
+
+```bash
+pip install -r requirements.txt
+python -m analyzer.crypto_auth          # simulated demo, no hardware needed
+python -m analyzer.enroll 2e8a:5350     # enroll a real device once
+python -m unittest                      # run the tests
+```
+
 ## Initial Implementation
 
 The first development phase focuses on a Linux-based USB identity analyzer, a preliminary Python risk engine, JSON reports, and Raspberry Pi Pico status control.
