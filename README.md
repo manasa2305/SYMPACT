@@ -26,6 +26,13 @@ are migrated automatically; re-approve those devices to bind the full tuple.
 Generated files in `reports/` (registry, scan report, audit log) are local and not
 committed.
 
+## Tamper-Evident Audit Log
+
+Every decision is appended to `reports/audit_log.jsonl`. Each line carries the hash
+of the previous line and an HMAC keyed by `reports/.audit_key`, and is mirrored to
+syslog/journald where available. Run `python -m analyzer.audit_log verify` to check
+the chain: an edited, deleted or reordered line is reported with its line number.
+
 ## Cryptographic Device Authentication
 
 Descriptors can be cloned, so SYMPACT-built devices also prove their identity with an

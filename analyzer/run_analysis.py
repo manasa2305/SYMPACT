@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from analyzer.usb_identity import iter_usb_devices
+from analyzer.audit_log import append_event
 from analyzer.risk_engine import calculate_risk
 from analyzer.crypto_auth import (
     CRYPTO_FAILED,
@@ -30,13 +31,8 @@ AUDIT_FILE = REPORT_DIR / "audit_log.jsonl"
 
 
 def log_event(event):
-    """Append one audit event as a JSON line."""
-    REPORT_DIR.mkdir(parents=True, exist_ok=True)
-
-    event["timestamp"] = datetime.now(timezone.utc).isoformat()
-
-    with AUDIT_FILE.open("a", encoding="utf-8") as file:
-        file.write(json.dumps(event) + "\n")
+    """Append one audit event to the hash-chained log."""
+    append_event(event, path=AUDIT_FILE)
 
 
 def main():
