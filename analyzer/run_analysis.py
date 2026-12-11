@@ -46,7 +46,20 @@ def audit_record(device, action, assessment):
     }
 
 
-def decide_interactively(device, assessment, baseline):
+def _enforce(enforcer, action, device):
+    if enforcer is None:
+        return
+    try:
+        getattr(enforcer, action)(device)
+    except Exception as error:  # enforcement must never crash the prompt
+        print(f"Enforcement ({action}) failed: {error}")
+        log_event({"action": "ENFORCEMENT_ERROR", "operation": action,
+                   "vendor_id": device.get("vendor_id"),
+                   "product_id": device.get("product_id"),
+                   "error": str(error)})
+
+
+def decide_interactively(device, assessment, baseline, enforcer=None):
     """Terminal approval used by the one-shot scanner and the monitor."""
     verdict = assessment["verdict"]
 
@@ -54,6 +67,8 @@ def decide_interactively(device, assessment, baseline):
         # Never offer approval to a device that failed the cryptographic
         # check: its descriptors are not to be trusted.
         print("\nBLOCK: device failed cryptographic authentication.")
+        if device.get("installed"):
+            _enforce(enforcer, "contain", device)
         log_event(audit_record(device, verdict, assessment))
         return verdict
 
@@ -70,6 +85,7 @@ def decide_interactively(device, assessment, baseline):
     choice = input("Approve this device? (yes/no): ").strip().lower()
     if choice == "yes":
         approve_device(device, baseline)
+        _enforce(enforcer, "allow", device)
         decision = "APPROVED"
     else:
         reject_device(device)

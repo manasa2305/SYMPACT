@@ -39,6 +39,15 @@ devices that are already attached.
   use. Run from an elevated prompt.
 - **Linux**: PyUSB for identity, udev (`pyudev`) for hotplug events.
 
+## Blocking Before the Driver Loads
+
+`python -m analyzer.enforce bootstrap --apply` trusts what is attached now and then
+blocks every new USB/HID device before a driver binds. On Windows this uses the
+Device Installation Restriction policy. On Linux it uses kernel USB authorization.
+`python -m analyzer.monitor --interactive --enforce` then admits devices you approve.
+Read [docs/enforcement.md](docs/enforcement.md) first: test in a VM, and know the
+break-glass steps.
+
 ## Tamper-Evident Audit Log
 
 Every decision is appended to `reports/audit_log.jsonl`. Each line carries the hash

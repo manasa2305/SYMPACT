@@ -14,7 +14,8 @@ INSTANCE_ID_RE = re.compile(
     r"(VID_[0-9A-Fa-f]{4}&PID_[0-9A-Fa-f]{4}"
     r"(&MI_[0-9A-Fa-f]{2})?(&REV_[0-9A-Fa-f]{4})?"
     r"(&Col[0-9A-Fa-f]{2})?|ROOT_HUB[0-9]*|[A-Za-z0-9_&]+)"
-    r"\\[A-Za-z0-9&_.{}\-#]{1,128}$"
+    r"\\[A-Za-z0-9&_.{}\-#]{1,128}$",
+    re.IGNORECASE,
 )
 VID_PID_RE = re.compile(r"VID_([0-9A-Fa-f]{4})&PID_([0-9A-Fa-f]{4})")
 MI_RE = re.compile(r"&MI_([0-9A-Fa-f]{2})")
