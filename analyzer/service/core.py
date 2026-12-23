@@ -72,7 +72,7 @@ def _clean(value, limit=128):
 
 class ServiceCore:
     def __init__(self, enforcer=None, clock=time.monotonic,
-                 timeout_s=PROMPT_TIMEOUT_S):
+                 timeout_s=PROMPT_TIMEOUT_S, on_assessment=None):
         self.enforcer = enforcer
         self.clock = clock
         self.timeout_s = timeout_s
@@ -80,6 +80,7 @@ class ServiceCore:
         self.lockouts = {}      # record key -> unlock time
         self.attached = {}
         self.lock = threading.RLock()
+        self._on_assessment = on_assessment
 
     # ------------------------------------------------------------ events
 
@@ -119,10 +120,12 @@ class ServiceCore:
                          crypto_status=assessment["crypto_auth"]["status"])
                 if event.device.get("installed") and self.enforcer:
                     self._safe_enforce("contain", event.device)
+                self._notify_assessment(event, assessment)
                 return assessment
 
             if verdict != VERDICT_NEEDS_APPROVAL:
                 self.log("TRUSTED_ARRIVAL", event.device, verdict=verdict)
+                self._notify_assessment(event, assessment)
                 return assessment
 
             if self.lockouts.get(key, 0) > self.clock():
@@ -142,7 +145,15 @@ class ServiceCore:
             self.log("BLOCKED_PENDING_APPROVAL", event.device,
                      pending_id=pending_id,
                      risk_score=assessment["risk"]["score"])
+            self._notify_assessment(event, assessment)
             return assessment
+
+    def _notify_assessment(self, event, assessment):
+        if self._on_assessment:
+            try:
+                self._on_assessment(event, assessment)
+            except Exception:
+                pass
 
     def _safe_enforce(self, action, device):
         try:

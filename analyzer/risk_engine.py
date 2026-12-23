@@ -12,6 +12,10 @@ RISK_WEIGHTS = {
     # A device that claims the identity of an enrolled, key-holding device
     # but cannot prove possession of the key is treated as a spoof.
     "crypto_auth_failed": 60,
+    # ML behavioural anomaly (supplementary, not authoritative)
+    "ml_anomaly_detected": 15,
+    # Cloud threat intelligence match (supplementary evidence only)
+    "threat_intel_flagged": 10,
 }
 
 

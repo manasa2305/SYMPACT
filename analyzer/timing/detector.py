@@ -89,6 +89,13 @@ class KeystrokeDetector:
                 return self._alarm(state, source, "burst", list(state.times))
         return None
 
+    def get_intervals(self, source):
+        state = self.sources.get(source)
+        if state is None or len(state.times) < 2:
+            return []
+        times = list(state.times)
+        return [times[i + 1] - times[i] for i in range(len(times) - 1)]
+
     def _alarm(self, state, source, rule, times):
         state.alarmed = True
         window = times[-1] - times[0]
