@@ -2,7 +2,7 @@
 # SYMPACT - USB Risk Scoring Engine
 
 RISK_WEIGHTS = {
-    "unexpected_hid": 20,
+    "unexpected_hid": 25,
     "automatic_input": 25,
     "identity_changed": 20,
     "suspicious_process": 25,
