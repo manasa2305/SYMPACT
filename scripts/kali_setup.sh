@@ -11,7 +11,7 @@ USER_NAME="${SUDO_USER:-$USER}"
 
 apt-get update -q
 apt-get install -y -q python3-venv python3-dev libusb-1.0-0 usbutils \
-  libegl1 libxkbcommon-x11-0 libxcb-cursor0
+  libegl1 libxkbcommon-x11-0 libxcb-cursor0 bpftrace
 
 # Kali's system Python is "externally managed", so use a virtualenv.
 python3 -m venv .venv
