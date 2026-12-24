@@ -1,7 +1,7 @@
 # SYMPACT
 
 
-### Secure Your Machines — Peripheral Authentication, Control & Trust
+## Secure Your Machines — Peripheral Authentication, Control & Trust
 
 SYMPACT is a cybersecurity project that proposes a pre-trust USB security gateway for identifying peripherals, analyzing suspicious behavior, and making evidence-based trust decisions before granting access to a protected computer.
 
