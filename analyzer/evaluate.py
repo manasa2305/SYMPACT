@@ -11,12 +11,14 @@ from analyzer.crypto_auth import (
     NoAuthDevice,
     authenticate_device,
 )
+from analyzer.decision import MALICIOUS, decide
 from analyzer.risk_engine import calculate_risk
 
 VERDICT_BLOCK_SPOOF = "BLOCKED_SPOOF_SUSPECTED"
 VERDICT_TRUSTED_CRYPTO = "TRUSTED_CRYPTO"
 VERDICT_TRUSTED = "TRUSTED"
 VERDICT_NEEDS_APPROVAL = "NEEDS_APPROVAL"
+VERDICT_BLOCK_RISK = "BLOCKED_HIGH_RISK"
 
 
 def duplicate_key(device):
@@ -52,8 +54,12 @@ def evaluate_device(device, transport, baseline, key_registry,
     evidence.update(extra_evidence or {})
     risk = calculate_risk(evidence)
 
+    decision = decide(evidence)
+
     if spoof_suspected:
         verdict = VERDICT_BLOCK_SPOOF
+    elif decision["decision"] == MALICIOUS:
+        verdict = VERDICT_BLOCK_RISK
     elif crypto["status"] == CRYPTO_VERIFIED and not warnings \
             and not is_duplicate:
         verdict = VERDICT_TRUSTED_CRYPTO
@@ -69,6 +75,7 @@ def evaluate_device(device, transport, baseline, key_registry,
         "interface_warnings": warnings,
         "duplicate_identity": is_duplicate,
         "risk": risk,
+        "decision": decision["decision"],
         "verdict": verdict,
     }
 

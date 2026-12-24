@@ -28,6 +28,7 @@ from analyzer.baseline import (
 from analyzer.crypto_auth import load_key_registry
 from analyzer.devices.base import DeviceEvent
 from analyzer.evaluate import (
+    VERDICT_BLOCK_RISK,
     VERDICT_BLOCK_SPOOF,
     VERDICT_NEEDS_APPROVAL,
     evaluate_device,
@@ -117,6 +118,13 @@ class ServiceCore:
             if verdict == VERDICT_BLOCK_SPOOF:
                 self.log("BLOCKED_SPOOF_SUSPECTED", event.device,
                          crypto_status=assessment["crypto_auth"]["status"])
+                if event.device.get("installed") and self.enforcer:
+                    self._safe_enforce("contain", event.device)
+                return assessment
+
+            if verdict == VERDICT_BLOCK_RISK:
+                self.log("BLOCKED_HIGH_RISK", event.device,
+                         risk_score=assessment["risk"]["score"])
                 if event.device.get("installed") and self.enforcer:
                     self._safe_enforce("contain", event.device)
                 return assessment

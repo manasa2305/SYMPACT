@@ -15,6 +15,7 @@ from analyzer.baseline import (
 from analyzer.crypto_auth import load_key_registry
 from analyzer.devices import get_device_source
 from analyzer.evaluate import (
+    VERDICT_BLOCK_RISK,
     VERDICT_BLOCK_SPOOF,
     VERDICT_NEEDS_APPROVAL,
     VERDICT_TRUSTED_CRYPTO,
@@ -68,6 +69,13 @@ def decide_interactively(device, assessment, baseline, enforcer=None):
         # Never offer approval to a device that failed the cryptographic
         # check: its descriptors are not to be trusted.
         print("\nBLOCK: device failed cryptographic authentication.")
+        if device.get("installed"):
+            _enforce(enforcer, "contain", device)
+        log_event(audit_record(device, verdict, assessment))
+        return verdict
+
+    if verdict == VERDICT_BLOCK_RISK:
+        print("\nBLOCK: risk score is too high to offer approval.")
         if device.get("installed"):
             _enforce(enforcer, "contain", device)
         log_event(audit_record(device, verdict, assessment))
