@@ -165,6 +165,9 @@ def run_linux_evdev(on_key, stop_event):
     import evdev
     from evdev import ecodes
 
+    from analyzer.shield.linux import SHIELD_KEYBOARD
+    from analyzer.silent_test import usb_port
+
     devices = []
     for path in evdev.list_devices():
         try:
@@ -172,6 +175,8 @@ def run_linux_evdev(on_key, stop_event):
         except OSError:
             continue
         keys = device.capabilities().get(ecodes.EV_KEY, [])
+        if device.name == SHIELD_KEYBOARD and usb_port(path) is None:
+            continue  # keys the HID shield already checked and released
         if ecodes.KEY_A in keys:
             devices.append(device)
     by_fd = {device.fd: device for device in devices}

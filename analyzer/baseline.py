@@ -11,6 +11,7 @@
 # Version 1 files ({"VID:PID": "fingerprint"}) are still read, and those
 # entries are compared on the fingerprint only until they are re-approved.
 
+import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,6 +40,8 @@ TUPLE_FIELDS = (
     "interface_classes",
     "port_path",
     "fingerprint",
+    # Hash of the raw USB descriptors. Only known where sysfs was read.
+    "structure_hash",
 )
 
 
@@ -99,6 +102,18 @@ def device_key(device):
     return f"{device.get('vendor_id')}:{device.get('product_id')}"
 
 
+def identity_fingerprint(identity):
+    # The fingerprint keeps its original fields so existing registries
+    # remain valid; the extra fields are reported alongside it.
+    canonical = json.dumps({
+        "vendor_id": identity["vendor_id"],
+        "product_id": identity["product_id"],
+        "manufacturer": identity["manufacturer"],
+        "product": identity["product"],
+    }, sort_keys=True)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def record_id(device):
     """
     Registry key for one physical device. With a serial the device can be
@@ -143,6 +158,17 @@ def _candidates(device, baseline):
             if device_key(entry) == device_key(device)]
 
 
+def field_changed(field, device, entry):
+    old, new = entry.get(field) or None, device.get(field) or None
+    if entry.get("legacy") and field != "fingerprint":
+        return False  # legacy entries only stored the fingerprint
+    if field == "structure_hash" and not (old and new):
+        return False  # approved or scanned without access to it
+    if field == "interface_classes":
+        return set(old or []) != set(new or [])
+    return old != new
+
+
 def _differences(device, entry):
     reasons = []
 
@@ -181,6 +207,9 @@ def _differences(device, entry):
             f"Device moved from port {entry.get('port_path')} to "
             f"{device.get('port_path')}."
         )
+
+    if field_changed("structure_hash", device, entry):
+        reasons.append("USB descriptors changed.")
     return reasons
 
 

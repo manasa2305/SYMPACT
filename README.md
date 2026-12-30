@@ -77,6 +77,16 @@ an alarm on 3 key presses each under 20 ms apart (the USBlock rule) or 15 presse
 within 150 ms. It then locks the screen, and the service revokes the device's
 approval and disables it. Run it on its own with `python -m analyzer.timing.watch`.
 
+## HID Shield (Linux)
+
+`python -m analyzer.service.main --shield` captures each external keyboard and passes its
+keys on only when the rules allow it. New keyboards are held until a code is typed on
+them, and a keyboard can be delayed, paused or blocked without affecting the others.
+Every decision names its rule, the observed value and the limit. It is off by default
+and has not been tested with physical USB devices. Read
+[docs/hid-shield.md](docs/hid-shield.md) first.
+`python -m analyzer.shield.simulate` compares the defence designs on any computer.
+
 ## Evaluation
 
 `eval/` holds harmless counter payloads for the Digispark and Pico, plus scripts that

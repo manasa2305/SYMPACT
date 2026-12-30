@@ -1,0 +1,9 @@
+# SYMPACT HID shield: hide external USB keyboards from the desktop, so only
+# the shield's virtual keyboard types there. Do not install this on a computer
+# whose only keyboard is USB: without the shield running it cannot type.
+#
+#   sudo cp scripts/99-sympact-shield.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload && sudo udevadm trigger -s input
+#
+# Undo: delete the file and run the second line again.
+ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_BUS}=="usb", ENV{ID_INPUT_KEYBOARD}=="1", ENV{LIBINPUT_IGNORE_DEVICE}="1"

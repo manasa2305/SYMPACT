@@ -16,6 +16,7 @@ import json
 import os
 import secrets
 import sys
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -25,6 +26,9 @@ AUDIT_FILE = data_dir() / "audit_log.jsonl"
 KEY_FILE = data_dir() / ".audit_key"
 
 GENESIS = "0" * 64
+
+# Reading the last hash and writing the next line must not interleave.
+_APPEND_LOCK = threading.Lock()
 
 
 def _canonical(event):
@@ -112,20 +116,21 @@ def _mirror_to_os_log(event):
 
 def append_event(event, path=None, key_path=None, mirror=True):
     """Append one event to the chain and return the stored record."""
-    path = Path(path or AUDIT_FILE)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    key = load_or_create_key(key_path)
+    with _APPEND_LOCK:
+        path = Path(path or AUDIT_FILE)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        key = load_or_create_key(key_path)
 
-    prev_hash, sequence = _last_hash(path)
-    body = dict(event)
-    body.setdefault("timestamp", datetime.now(timezone.utc).isoformat())
-    body["seq"] = sequence
-    body["prev_hash"] = prev_hash
-    digest, mac = _seal(body, key)
+        prev_hash, sequence = _last_hash(path)
+        body = dict(event)
+        body.setdefault("timestamp", datetime.now(timezone.utc).isoformat())
+        body["seq"] = sequence
+        body["prev_hash"] = prev_hash
+        digest, mac = _seal(body, key)
 
-    record = dict(body, hash=digest, mac=mac)
-    with path.open("a", encoding="utf-8") as file:
-        file.write(json.dumps(record) + "\n")
+        record = dict(body, hash=digest, mac=mac)
+        with path.open("a", encoding="utf-8") as file:
+            file.write(json.dumps(record) + "\n")
 
     if mirror:
         _mirror_to_os_log(record)
