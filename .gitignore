@@ -5,3 +5,9 @@ venv/
 reports/*.json
 reports/*.jsonl
 reports/.audit_key
+reports/*.db
+reports/*.db-shm
+reports/*.db-wal
+frontend/node_modules/
+frontend/.next/
+frontend/next-env.d.ts
