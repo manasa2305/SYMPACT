@@ -42,7 +42,9 @@ SYSTEM and Administrators can access it. On Linux it lives in `/var/lib/sympact`
   (Event ID 1004).
 - **Linux**: a pathname Unix socket (0660, group `sympact-approvers`), with the
   peer's uid read via `SO_PEERCRED`.
-- There is **no TCP/HTTP endpoint**. Any local process could POST to one.
+- The service has **no TCP/HTTP endpoint**. Any local process could POST to one. The
+  optional [HID shield dashboard](hid-shield.md#dashboard) is a separate, view-only
+  program that runs as the user and asks the service over this same channel.
 
 ## Approval rules
 

@@ -65,6 +65,10 @@ class InputBuffer:
         return bool(self.mode == HOLD and self.queue
                     and t_ms - self.queue[0][1].t_ms > self.max_age_ms)
 
+    def waiting(self):
+        """Key presses in the queue now."""
+        return sum(event.value == DOWN for _, event in self.queue)
+
     # -------------------------------------------------------- operations
 
     def passthrough(self):

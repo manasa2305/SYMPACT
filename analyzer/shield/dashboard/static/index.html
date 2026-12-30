@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SYMPACT keyboard shield</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='14' height='14' rx='3' fill='%2318222d'/%3E%3Crect x='7' y='4' width='2' height='8' fill='%23f5b63f'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>SYMPACT keyboard shield</h1>
+  <p id="status">Connecting</p>
+</header>
+<noscript>This page needs JavaScript.</noscript>
+<div id="layout">
+  <aside id="demo" hidden aria-labelledby="demo-title">
+    <h2 id="demo-title">Simulation</h2>
+    <p>These keyboards are made up. The rules that judge them are the real ones.</p>
+    <h3>Plug something in</h3>
+    <div class="buttons" id="plug">
+      <button data-kind="known">Your approved keyboard</button>
+      <button data-kind="unknown">New keyboard</button>
+      <button data-kind="injector">USB stick that types an attack</button>
+      <button data-kind="storage">Keyboard that is also a USB drive</button>
+      <button data-kind="copy_fast">Copy of yours, typing at machine speed</button>
+      <button data-kind="copy_slow">Copy of yours, typing like a person</button>
+    </div>
+    <h3><label for="target">Type on it</label></h3>
+    <select id="target"></select>
+    <div id="typing" tabindex="0" role="textbox" aria-label="Simulated keyboard. Click and type. Tab leaves this box.">Click here and type</div>
+    <div class="buttons">
+      <button id="chord">Press Win+R on it</button>
+    </div>
+    <h3>Your built-in keyboard</h3>
+    <div class="buttons"><button id="confirm">Press F12</button></div>
+    <div class="buttons" id="reset-row"><button id="reset">Start over</button></div>
+  </aside>
+  <main>
+    <section id="notice" hidden></section>
+    <section id="prompts"></section>
+    <section id="received-section" hidden>
+      <h2>What programs received</h2>
+      <pre id="received"></pre>
+    </section>
+    <section aria-labelledby="boards-title" id="boards-section">
+      <h2 id="boards-title">Connected keyboards</h2>
+      <div id="boards"></div>
+    </section>
+    <section id="pending"></section>
+    <section aria-labelledby="history-title" id="history-section">
+      <h2 id="history-title">What happened</h2>
+      <div id="history"></div>
+      <div id="audit-row"><button id="audit">Check audit log</button> <span id="audit-result" role="status"></span></div>
+    </section>
+    <section aria-labelledby="rules-title" id="rules-section">
+      <h2 id="rules-title">Rules</h2>
+      <div id="rules"></div>
+    </section>
+  </main>
+</div>
+<div id="announce" role="status" class="visually-hidden"></div>
+</body>
+</html>

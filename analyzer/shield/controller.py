@@ -259,8 +259,15 @@ class Shield:
             "keyboards": [{
                 "instance": b.instance, "state": b.state, "rule": b.rule,
                 "port_path": b.device.get("port_path"),
-                "identity_verdict": b.verdict.name}
+                "vendor_id": b.device.get("vendor_id"),
+                "product_id": b.device.get("product_id"),
+                "product": b.device.get("product"),
+                "identity_verdict": b.verdict.name,
+                "waiting": self.buffers[b.instance].waiting(),
+                "keys": dict(self.buffers[b.instance].counts)}
                 for b in self.engine.keyboards.values()],
             "policy_version": self.policy.version,
             "policy_hash": self.policy.hash,
-            "inactive_rules": self.policy.uncalibrated()}
+            "inactive_rules": self.policy.uncalibrated(),
+            "disabled_rules": self.policy.disabled(),
+            "partial_rules": self.policy.partial()}

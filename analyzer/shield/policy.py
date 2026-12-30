@@ -171,6 +171,15 @@ class Policy:
         return [name for name, rule in self.rules.items()
                 if rule["enabled"] and not self.active(name)]
 
+    def disabled(self):
+        """Rules the administrator switched off."""
+        return [n for n, rule in self.rules.items() if not rule["enabled"]]
+
+    def partial(self):
+        """R09 without an age only covers keyboards on probation."""
+        return ["R09"] if self.active("R09") \
+            and self.rules["R09"]["age_ms"] is None else []
+
 
 class PolicyStore:
     """Loads the policy file and keeps the last valid one if it goes bad."""

@@ -13,6 +13,7 @@
 #     group on Windows; approver group or root on Linux)
 #   - never auto-approve; devices arriving while nobody is logged in queue
 
+import json
 import secrets
 import threading
 import time
@@ -34,6 +35,7 @@ from analyzer.evaluate import (
     evaluate_device,
 )
 from analyzer.service.codes import new_code
+from analyzer.service.protocol import MAX_MESSAGE
 
 PROMPT_TIMEOUT_S = 60
 MAX_ATTEMPTS = 5
@@ -77,6 +79,7 @@ class ServiceCore:
         self.lockouts = {}      # record key -> unlock time
         self.attached = {}
         self.lock = threading.RLock()
+        self.verifying = threading.Lock()
         self.shield = None      # set by the service when --shield is used
 
     # ------------------------------------------------------------ events
@@ -206,6 +209,8 @@ class ServiceCore:
             return self._input_anomaly(request, peer)
         if op == "incidents":
             return self._incidents(peer)
+        if op == "verify_audit":
+            return self._verify_audit(peer)
         return {"ok": False, "error": "unknown op"}
 
     def _status(self):
@@ -214,6 +219,9 @@ class ServiceCore:
             view = self.shield.view()
             status["shield"] = {k: v for k, v in view.items()
                                 if k != "prompts"}
+            status["shield"]["keyboards"] = [
+                {**board, "product": _clean(board.get("product"))}
+                for board in view["keyboards"]]
         if self.enforcer:
             try:
                 status["enforcement"] = self.enforcer.status()
@@ -235,9 +243,25 @@ class ServiceCore:
         if not peer.may_approve:
             return {"ok": False, "error": "not authorised"}
         from analyzer.shield.incidents import build_incidents, read_log
-        return {"ok": True, "incidents": [
-            {**i, "events": i["events"][-10:]}
-            for i in build_incidents(read_log())[-20:]]}
+        incidents = [
+            {**i, "serial": _clean(i.get("serial")),
+             "events": i["events"][-10:]}
+            for i in build_incidents(read_log())[-20:]]
+        # One reply has to fit in one message, so the oldest go first.
+        while len(json.dumps(incidents)) > MAX_MESSAGE - 1024:
+            del incidents[0]
+        return {"ok": True, "incidents": incidents}
+
+    def _verify_audit(self, peer):
+        if not peer.may_approve:
+            return {"ok": False, "error": "not authorised"}
+        if not self.verifying.acquire(blocking=False):
+            return {"ok": False, "error": "a check is already running"}
+        try:
+            from analyzer.audit_log import verify_log
+            return {"ok": True, "result": verify_log()}
+        finally:
+            self.verifying.release()
 
     def _pending(self, peer):
         self.expire()
