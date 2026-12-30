@@ -33,8 +33,8 @@ from analyzer.evaluate import (
     VERDICT_NEEDS_APPROVAL,
     evaluate_device,
 )
+from analyzer.service.codes import new_code
 
-CODE_DIGITS = 6
 PROMPT_TIMEOUT_S = 60
 MAX_ATTEMPTS = 5
 LOCKOUT_S = 15 * 60
@@ -57,10 +57,6 @@ class PeerInfo:
                 f"session_ok={self.session_ok})")
 
 
-def new_code():
-    return f"{secrets.randbelow(10 ** CODE_DIGITS):0{CODE_DIGITS}d}"
-
-
 def _clean(value, limit=128):
     """Device strings are attacker-chosen: strip control chars, cap length."""
     if value is None:
@@ -81,6 +77,7 @@ class ServiceCore:
         self.lockouts = {}      # record key -> unlock time
         self.attached = {}
         self.lock = threading.RLock()
+        self.shield = None      # set by the service when --shield is used
 
     # ------------------------------------------------------------ events
 
@@ -98,10 +95,32 @@ class ServiceCore:
         event.update(extra)
         append_event(event)
 
+    def _tell_shield(self, command, device, reason=""):
+        if self.shield:
+            self.shield.post(command, device.get("port_path"), reason)
+
+    def shield_approved(self, device):
+        """The user confirmed this keyboard through the HID shield."""
+        with self.lock:
+            approve_device(device, load_baseline(), approver="hid-shield")
+            self.drop_pending(device.get("port_path"))
+
+    def drop_pending(self, port):
+        """The HID shield already decided about the device on this port."""
+        with self.lock:
+            for pid, item in list(self.pending.items()):
+                if item["device"].get("port_path") == port:
+                    del self.pending[pid]
+
+    def shield_revoked(self, device):
+        with self.lock:
+            revoke_device(device, load_baseline())
+
     def on_device_event(self, event):
         with self.lock:
             key = self._device_key(event.device)
             if event.action == DeviceEvent.REMOVED:
+                self._tell_shield("forget", event.device)
                 self.attached.pop(key, None)
                 for pid, item in list(self.pending.items()):
                     if item["key"] == key:
@@ -118,6 +137,7 @@ class ServiceCore:
             if verdict == VERDICT_BLOCK_SPOOF:
                 self.log("BLOCKED_SPOOF_SUSPECTED", event.device,
                          crypto_status=assessment["crypto_auth"]["status"])
+                self._tell_shield("reject", event.device, verdict)
                 if event.device.get("installed") and self.enforcer:
                     self._safe_enforce("contain", event.device)
                 return assessment
@@ -125,6 +145,7 @@ class ServiceCore:
             if verdict == VERDICT_BLOCK_RISK:
                 self.log("BLOCKED_HIGH_RISK", event.device,
                          risk_score=assessment["risk"]["score"])
+                self._tell_shield("reject", event.device, verdict)
                 if event.device.get("installed") and self.enforcer:
                     self._safe_enforce("contain", event.device)
                 return assessment
@@ -135,6 +156,7 @@ class ServiceCore:
 
             if self.lockouts.get(key, 0) > self.clock():
                 self.log("BLOCKED_LOCKED_OUT", event.device)
+                self._tell_shield("reject", event.device, "locked out")
                 return assessment
 
             pending_id = uuid.uuid4().hex[:12]
@@ -177,15 +199,21 @@ class ServiceCore:
         if op == "status":
             return self._status()
         if op == "pending":
-            return self._pending()
+            return self._pending(peer)
         if op == "decide":
             return self._decide(request, peer)
         if op == "input_anomaly":
             return self._input_anomaly(request, peer)
+        if op == "incidents":
+            return self._incidents(peer)
         return {"ok": False, "error": "unknown op"}
 
     def _status(self):
         status = {"ok": True, "pending": len(self.pending)}
+        if self.shield:
+            view = self.shield.view()
+            status["shield"] = {k: v for k, v in view.items()
+                                if k != "prompts"}
         if self.enforcer:
             try:
                 status["enforcement"] = self.enforcer.status()
@@ -193,11 +221,33 @@ class ServiceCore:
                 status["enforcement"] = {"error": str(error)}
         return status
 
-    def _pending(self):
+    def _shield_prompts(self, peer):
+        prompts = []
+        for prompt in self.shield.view()["prompts"] if self.shield else []:
+            prompts.append(dict(
+                prompt, device={f: _clean(prompt["device"].get(f))
+                                for f in DISPLAY_FIELDS},
+                code=prompt["code"] if peer.may_approve and peer.session_ok
+                else None))
+        return prompts
+
+    def _incidents(self, peer):
+        if not peer.may_approve:
+            return {"ok": False, "error": "not authorised"}
+        from analyzer.shield.incidents import build_incidents, read_log
+        return {"ok": True, "incidents": [
+            {**i, "events": i["events"][-10:]}
+            for i in build_incidents(read_log())[-20:]]}
+
+    def _pending(self, peer):
         self.expire()
+        prompts = self._shield_prompts(peer)
+        asked = {p["device"]["port_path"] for p in prompts}
         with self.lock:
             items = []
             for item in self.pending.values():
+                if item["device"].get("port_path") in asked:
+                    continue  # one question per device, the shield's
                 assessment = item["assessment"]
                 items.append({
                     "id": item["id"],
@@ -217,7 +267,8 @@ class ServiceCore:
                     "expires_in": max(0, int(self.timeout_s - (
                         self.clock() - item["created"]))),
                 })
-            return {"ok": True, "pending": items}
+            return {"ok": True, "pending": items,
+                    "shield_prompts": prompts}
 
     def _decide(self, request, peer):
         self.expire()
@@ -230,6 +281,7 @@ class ServiceCore:
             if request.get("decision") != "allow":
                 del self.pending[item["id"]]
                 self.log("DENIED_BY_USER", device, user=peer.user)
+                self._tell_shield("reject", device, "denied by the user")
                 return {"ok": True, "result": "denied"}
 
             if not (peer.may_approve and peer.session_ok):
@@ -244,6 +296,7 @@ class ServiceCore:
                 if self.enforcer:
                     self._safe_enforce("allow", device)
                 self.log("APPROVED", device, user=peer.user)
+                self._tell_shield("confirm", device, "approved in the agent")
                 return {"ok": True, "result": "approved"}
 
             item["attempts"] += 1
@@ -252,6 +305,7 @@ class ServiceCore:
                 del self.pending[item["id"]]
                 self.lockouts[item["key"]] = self.clock() + LOCKOUT_S
                 self.log("DENIED_LOCKOUT", device, user=peer.user)
+                self._tell_shield("reject", device, "locked out")
                 return {"ok": False, "error": "too many wrong codes; "
                         "device locked out", "result": "locked_out"}
             self.log("DENIED_WRONG_CODE", device, user=peer.user,

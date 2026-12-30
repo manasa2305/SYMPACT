@@ -1,11 +1,12 @@
 
 # SYMPACT - USB Device Identity Analyzer
 
-import hashlib
 import json
 
 import usb.core
 import usb.util
+
+from analyzer.baseline import identity_fingerprint
 
 
 def safe_get_string(device, descriptor_index):
@@ -51,17 +52,7 @@ def describe_device(device):
         "port_path": port_path(device),
     }
 
-    # The fingerprint keeps its original fields so existing registries
-    # remain valid; the extra fields are reported alongside it.
-    canonical = json.dumps({
-        "vendor_id": identity["vendor_id"],
-        "product_id": identity["product_id"],
-        "manufacturer": identity["manufacturer"],
-        "product": identity["product"],
-    }, sort_keys=True)
-    identity["fingerprint"] = hashlib.sha256(
-        canonical.encode("utf-8")
-    ).hexdigest()
+    identity["fingerprint"] = identity_fingerprint(identity)
     return identity
 
 

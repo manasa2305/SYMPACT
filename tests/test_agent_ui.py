@@ -31,6 +31,24 @@ def item(**extra):
 
 
 @unittest.skipUnless(HAVE_QT, "PySide6 not available")
+class TestShieldPromptWindow(unittest.TestCase):
+
+    def test_shows_the_question_as_plain_text_and_hides_when_done(self):
+        from analyzer.agent.app import ShieldPromptWindow
+        self.app = QApplication.instance() or QApplication([])
+        window = ShieldPromptWindow()
+        window.update_prompts([{
+            "kind": "gate", "rule": "R03", "code": "123456",
+            "confirm_key": "KEY_F12", "device": item()["device"],
+            "expires_in": 30}])
+        self.assertTrue(window.isVisible())
+        self.assertIn("type 123456 on it", window.text())
+        self.assertEqual(window.textFormat(), Qt.PlainText)
+        window.update_prompts([])
+        self.assertFalse(window.isVisible())
+
+
+@unittest.skipUnless(HAVE_QT, "PySide6 not available")
 class TestApprovalDialog(unittest.TestCase):
 
     @classmethod

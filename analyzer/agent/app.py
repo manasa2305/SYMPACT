@@ -11,10 +11,11 @@
 import sys
 import threading
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import (
     QApplication,
+    QLabel,
     QMenu,
     QMessageBox,
     QStyle,
@@ -31,6 +32,7 @@ class ServiceBridge(QObject):
     """Runs IPC calls off the UI thread and reports back with signals."""
 
     pending_received = Signal(list)
+    shield_prompts = Signal(list)
     anomaly = Signal(dict, dict)
     decision_result = Signal(str, dict)
     service_down = Signal(str)
@@ -51,6 +53,7 @@ class ServiceBridge(QObject):
             try:
                 reply = self.send({"op": "pending"})
                 self.pending_received.emit(reply.get("pending", []))
+                self.shield_prompts.emit(reply.get("shield_prompts", []))
             except Exception as error:
                 self.service_down.emit(str(error))
             finally:
@@ -66,6 +69,27 @@ class ServiceBridge(QObject):
                 reply = {"ok": False, "error": str(error)}
             self.decision_result.emit(pending_id, reply)
         self._run(work)
+
+
+class ShieldPromptWindow(QLabel):
+    """
+    Shows what the HID shield is asking. It has nothing to click and takes no
+    focus: the answer is typed on a keyboard, and the service reads it there.
+    """
+
+    def __init__(self):
+        super().__init__(None, Qt.WindowStaysOnTopHint | Qt.Tool)
+        self.setWindowTitle("SYMPACT: confirm a keyboard")
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setFocusPolicy(Qt.NoFocus)
+        self.setTextFormat(Qt.PlainText)  # device names are untrusted
+        self.setWordWrap(True)
+        self.setMargin(16)
+        self.setMinimumWidth(420)
+
+    def update_prompts(self, prompts):
+        self.setText("\n\n".join(client.prompt_text(p) for p in prompts))
+        self.setVisible(bool(prompts))
 
 
 class Agent(QObject):
@@ -90,6 +114,8 @@ class Agent(QObject):
         self.tray.show()
 
         self.bridge.pending_received.connect(self.on_pending)
+        self.shield_window = ShieldPromptWindow()
+        self.bridge.shield_prompts.connect(self.shield_window.update_prompts)
         self.bridge.decision_result.connect(self.on_decision_result)
         self.bridge.service_down.connect(self.on_service_down)
 
