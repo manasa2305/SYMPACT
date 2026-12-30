@@ -39,6 +39,29 @@ python -m analyzer.service.client incidents
 
 Everything typed before approval is thrown away.
 
+### Dashboard
+
+A web page for this computer that shows connected keyboards, held keys, the approval code,
+the reason for each decision, and which rules are on.
+
+```bash
+python -m analyzer.shield.dashboard --demo    # simulated keyboards, any computer
+python -m analyzer.shield.dashboard           # the running service
+```
+
+Open the address it prints. The demo needs no USB device, no service and no root: plug in
+made-up keyboards, type on them, and see what would reach your programs. The real rules
+judge them, but the timing is not a measurement.
+
+Without `--demo`, run it as a member of `sympact-approvers`, not as root. It only shows
+things. A keyboard is still approved by typing the code on it or pressing F12, so the page
+cannot approve one even if something on it is compromised.
+
+The dashboard is a separate program. The service itself still has no network port. The
+dashboard listens on `127.0.0.1` only, needs a key that changes at every start, and
+refuses requests from other web sites. The key is in the address, so do not share it.
+Any program that runs as your user can already ask the service the same questions.
+
 ### Hide external keyboards from the desktop
 
 Without this, keys sent in the moment between plug-in and capture can reach the desktop.
@@ -123,6 +146,7 @@ groups the records per connection and checks the chain.
 |---|---|
 | Rules, states, buffer, policy, log | `tests/test_shield.py` |
 | Capture, hold, code, F12, release order, R07 with switch-off, duplicate, bad policy, crash, restart, timed release | The real service on a stock Ubuntu 6.8 kernel in QEMU, with QEMU's emulated USB keyboard |
+| Dashboard: access key, other sites refused, view only, demo | `tests/test_shield_dashboard.py`, and Chromium against the same QEMU setup |
 | Defences compared on the same input | `python -m analyzer.shield.simulate` (made-up input) |
 
 **Not tested:** any physical USB device, a real desktop session (X11 or Wayland), the

@@ -87,6 +87,10 @@ and has not been tested with physical USB devices. Read
 [docs/hid-shield.md](docs/hid-shield.md) first.
 `python -m analyzer.shield.simulate` compares the defence designs on any computer.
 
+`python -m analyzer.shield.dashboard --demo` opens a local web dashboard with simulated
+keyboards, so you can try the shield without any USB device. Without `--demo` it shows
+the running service.
+
 ## Evaluation
 
 `eval/` holds harmless counter payloads for the Digispark and Pico, plus scripts that
